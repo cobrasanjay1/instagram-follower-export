@@ -1,0 +1,97 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Follower Export</title>
+  <link rel="stylesheet" href="dashboard.css">
+</head>
+<body>
+<header class="top">
+  <div class="brand">
+    <svg width="30" height="30" viewBox="0 0 30 30" aria-hidden="true"><rect width="30" height="30" rx="6" fill="#1a73e8"/><circle cx="11" cy="11" r="3.6" fill="#fff"/><circle cx="20" cy="12" r="3" fill="#fff" opacity=".85"/><path d="M4.5 23c0-4 3-6.4 6.5-6.4s6.5 2.4 6.5 6.4z" fill="#fff"/><path d="M18.5 17.2c3.6-.6 7 1.3 7 5.3h-6.3c0-2-.3-3.6-.7-5.3z" fill="#fff" opacity=".85"/></svg>
+    <span class="bname">Follower Export</span><span class="ver">v1.4.0</span>
+  </div>
+  <button id="openCompare" class="mini sec">⇄ Compare Exports</button>
+</header>
+
+<main>
+  <p id="startNote" class="note"></p>
+
+  <section id="result" hidden>
+    <div class="profile">
+      <img id="avatar" alt="" referrerpolicy="no-referrer">
+      <a id="pname" class="uname" target="_blank" rel="noreferrer"></a>
+      <span class="chip" id="pfollowers"></span>
+      <span class="chip" id="pfollowing"></span>
+      <span class="chip" id="pposts"></span>
+    </div>
+
+    <div class="heading">
+      <span id="hicon" class="hicon"></span>
+      <span id="htext"></span>
+      <button id="pause" class="mini" hidden>
+        <svg width="12" height="12" viewBox="0 0 12 12"><circle cx="6" cy="6" r="5" fill="none" stroke="#fff" stroke-width="2"/><circle cx="6" cy="6" r="1.6" fill="#fff"/></svg>PAUSE</button>
+      <button id="resume" class="mini" hidden>
+        <svg width="12" height="12" viewBox="0 0 12 12"><circle cx="6" cy="6" r="5.5" fill="#fff"/><path d="M4.8 3.6l3.4 2.4-3.4 2.4z" fill="#1a73e8"/></svg>CONTINUE</button>
+    </div>
+
+    <div class="bar"><div id="fill"></div><span id="pct">0%</span></div>
+    <p id="note" class="note"></p>
+    <p id="queueNote" class="note" hidden></p>
+
+    <div class="center actions">
+      <button id="export" class="btn primary big" disabled></button>
+      <button id="exportJson" class="btn sec big" disabled>⬇ EXPORT JSON</button>
+    </div>
+
+    <div id="filters" class="filters" hidden>
+      <input id="fSearch" class="fsearch" type="search" placeholder="Search username or full name…">
+      <label class="fchk"><input type="checkbox" id="fVerified"> Verified only</label>
+      <label class="fchk"><input type="checkbox" id="fPublic"> Public only</label>
+      <label class="fchk"><input type="checkbox" id="fStory"> Has story</label>
+      <label class="fchk"><input type="checkbox" id="fNoDefault"> Hide default avatar</label>
+      <span id="fCount" class="fcount"></span>
+    </div>
+
+    <div class="scroll" id="tableWrap" hidden>
+      <table>
+        <thead id="thead"></thead>
+        <tbody id="rows"></tbody>
+      </table>
+      <p id="tableNote" class="note"></p>
+    </div>
+  </section>
+
+  <section id="compareSection" hidden>
+    <div class="cmp-head">
+      <h2>Compare Exports</h2>
+      <button id="backToResult" class="mini sec" hidden>← Back to Export</button>
+    </div>
+    <p class="note" style="text-align:left">Compare two saved exports from History (e.g. older vs newer <b>followers</b> to find unfollowers, or <b>following</b> vs <b>followers</b> to see who doesn't follow back).</p>
+    <div class="cmp-pick">
+      <div><label>Snapshot A (Baseline / Following)</label><select id="cmpA"></select></div>
+      <div><label>Snapshot B (Newer / Followers)</label><select id="cmpB"></select></div>
+    </div>
+    <div class="cmp-tabs">
+      <button class="ctab active" data-tab="onlyA">In A only <span id="cntOnlyA" class="cbadge">0</span></button>
+      <button class="ctab" data-tab="onlyB">In B only <span id="cntOnlyB" class="cbadge">0</span></button>
+      <button class="ctab" data-tab="both">In both <span id="cntBoth" class="cbadge">0</span></button>
+    </div>
+    <div class="center actions">
+      <button id="cmpExportCsv" class="btn primary" disabled>⬇ EXPORT COMPARISON CSV</button>
+      <button id="cmpExportJson" class="btn sec" disabled>⬇ EXPORT COMPARISON JSON</button>
+    </div>
+    <div class="scroll">
+      <table>
+        <thead><tr><th>#</th><th>Avatar</th><th>User Id</th><th>Username</th><th>Full Name</th><th>Private</th><th>Verified</th></tr></thead>
+        <tbody id="cmpRows"></tbody>
+      </table>
+      <p id="cmpNote" class="note"></p>
+    </div>
+  </section>
+</main>
+<script src="shared.js"></script>
+<script src="dashboard.js"></script>
+</body>
+</html>

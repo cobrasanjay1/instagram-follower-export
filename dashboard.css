@@ -1,0 +1,67 @@
+:root{--purple:#6c47d6;--purple-d:#5a38c0;--blue:#1a73e8;--pink:#e8385f;--pink-bg:#fdecef;--text:#1f2430;--muted:#6b7280;--line:#e6e8ec;color-scheme:light}
+*{box-sizing:border-box}
+[hidden]{display:none!important}
+body{margin:0;background:#fff;color:var(--text);font:15px/1.5 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+button{font:inherit;cursor:pointer}
+button:disabled{opacity:.5;cursor:not-allowed}
+
+.top{display:flex;align-items:center;justify-content:space-between;padding:14px 24px}
+.brand{display:flex;align-items:center;gap:10px}
+.bname{font-size:26px;font-weight:600;letter-spacing:-.5px}
+.ver{font-size:10px;color:#9ca3af;align-self:flex-end;margin-bottom:6px}
+main{width:100%;margin:0;padding:0 24px 60px}
+
+.btn{border:0;border-radius:6px;padding:12px 24px;font-weight:700;letter-spacing:.2px}
+.btn.primary{background:var(--purple);color:#fff}
+.btn.primary:hover:not(:disabled){background:var(--purple-d)}
+.btn.big{padding:14px 34px;font-size:16px}
+.btn u{text-underline-offset:3px}
+
+.note{text-align:center;color:var(--muted);font-size:12.5px;margin:8px 0;min-height:18px}
+.note.err{color:#c0362c;font-weight:600;font-size:14px}
+
+.profile{display:flex;align-items:center;justify-content:center;gap:14px;flex-wrap:wrap;margin-top:26px}
+.profile img{width:48px;height:48px;border-radius:50%;object-fit:cover;background:var(--line)}
+.uname{font-size:28px;color:var(--purple);text-decoration:none;font-weight:500}
+.chip{background:var(--pink-bg);color:var(--muted);border-radius:6px;padding:6px 12px;font-size:17px}
+.chip b,.num{color:var(--pink);font-weight:600}
+
+.heading{display:flex;justify-content:center;align-items:center;gap:12px;font-size:22px;margin:26px 0 16px;flex-wrap:wrap;text-align:center}
+.hicon{display:inline-flex;color:var(--pink)}
+.hicon.spin svg{animation:spin 1.1s linear infinite}
+@keyframes spin{to{transform:rotate(360deg)}}
+.mini{display:inline-flex;align-items:center;gap:6px;background:var(--blue);color:#fff;border:0;border-radius:6px;padding:7px 12px;font-size:12px;font-weight:700}
+.mini:hover{filter:brightness(.92)}
+
+.bar{position:relative;height:16px;background:#e9e9ec;border-radius:999px;overflow:hidden;margin:0 0 4px}
+#fill{height:100%;width:0;background:var(--blue);transition:width .3s}
+#pct{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;font-size:11px;color:#111}
+.center{display:flex;justify-content:center;margin:14px 0 22px}
+
+.scroll{overflow-x:auto}
+table{border-collapse:collapse;width:100%}
+th{text-align:left;font-weight:600;font-size:16px;padding:10px 8px;border-bottom:1px solid var(--line)}
+td{padding:7px 8px;border-bottom:1px solid var(--line);height:62px;white-space:nowrap}
+td img{width:48px;height:48px;border-radius:50%;object-fit:cover;background:var(--line);display:block}
+td a{color:var(--purple);text-decoration:none}
+td.wrap{white-space:normal;max-width:260px}
+
+.btn.sec,.mini.sec{background:#f2f3f5;color:var(--text);border:1px solid var(--line)}
+.btn.sec:hover:not(:disabled),.mini.sec:hover{background:#e6e8ec}
+.actions{gap:12px;flex-wrap:wrap}
+
+.filters{display:flex;align-items:center;gap:12px;flex-wrap:wrap;background:#f8f9fb;border:1px solid var(--line);border-radius:8px;padding:10px 14px;margin-bottom:14px}
+.fsearch{flex:1;min-width:200px;border:1px solid #cfd3da;border-radius:6px;padding:7px 10px;font:inherit;font-size:14px;outline:0}
+.fsearch:focus{border-color:var(--blue)}
+.fchk{display:inline-flex;align-items:center;gap:5px;font-size:13px;cursor:pointer;user-select:none}
+.fcount{font-size:12.5px;color:var(--muted);margin-left:auto}
+
+.cmp-head{display:flex;align-items:center;justify-content:space-between;margin-top:14px}
+.cmp-head h2{margin:0;font-size:22px}
+.cmp-pick{display:grid;grid-template-columns:1fr 1fr;gap:14px;margin:14px 0}
+.cmp-pick label{display:block;font-size:12px;font-weight:600;color:var(--muted);margin-bottom:4px}
+.cmp-pick select{width:100%;padding:8px 10px;border:1px solid #cfd3da;border-radius:6px;font:inherit;font-size:14px;background:#fff}
+.cmp-tabs{display:flex;gap:8px;margin:10px 0;flex-wrap:wrap}
+.ctab{border:1px solid var(--line);background:#f8f9fb;border-radius:6px;padding:8px 14px;font-weight:600;font-size:13.5px;display:inline-flex;align-items:center;gap:6px}
+.ctab.active{background:var(--purple);color:#fff;border-color:var(--purple)}
+.cbadge{background:#0002;border-radius:999px;padding:1px 7px;font-size:12px}

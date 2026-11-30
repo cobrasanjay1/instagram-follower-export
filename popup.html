@@ -1,0 +1,162 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <title>Follower Export</title>
+  <link rel="stylesheet" href="popup.css">
+</head>
+<body>
+<header class="head">
+  <svg width="26" height="26" viewBox="0 0 30 30" aria-hidden="true"><rect width="30" height="30" rx="6" fill="#1a73e8"/><circle cx="11" cy="11" r="3.6" fill="#fff"/><circle cx="20" cy="12" r="3" fill="#fff" opacity=".85"/><path d="M4.5 23c0-4 3-6.4 6.5-6.4s6.5 2.4 6.5 6.4z" fill="#fff"/><path d="M18.5 17.2c3.6-.6 7 1.3 7 5.3h-6.3c0-2-.3-3.6-.7-5.3z" fill="#fff" opacity=".85"/></svg>
+  <b class="name">Follower Export</b><span class="ver">v1.4.0</span>
+</header>
+
+<div class="body">
+  <nav class="side">
+    <button class="nav active" data-pane="home" title="Home"><svg viewBox="0 0 24 24"><path d="M12 3l9 8h-3v9h-5v-6h-2v6H6v-9H3z"/></svg></button>
+    <button class="nav" data-pane="history" title="History"><svg viewBox="0 0 24 24"><path d="M13 3a9 9 0 1 0 9 9h-2a7 7 0 1 1-2.05-4.95L15 9h7V2l-2.64 2.64A8.96 8.96 0 0 0 13 3zm-1 5v5l4.2 2.5.8-1.3-3.5-2.1V8z"/></svg></button>
+    <button class="nav" data-pane="help" title="Help"><svg viewBox="0 0 24 24"><path d="M12 2a10 10 0 1 0 0 20 10 10 0 0 0 0-20zm1 16h-2v-2h2zm2.1-7.7-.9.9c-.7.7-1.2 1.3-1.2 2.8h-2v-.5c0-1.1.5-2.1 1.2-2.8l1.2-1.3c.4-.3.6-.8.6-1.4 0-1.1-.9-2-2-2s-2 .9-2 2H8a4 4 0 1 1 8 0c0 .9-.4 1.7-.9 2.3z"/></svg></button>
+    <button class="nav" data-pane="settings" title="Settings"><svg viewBox="0 0 24 24"><path d="M19.4 13a7.5 7.5 0 0 0 0-2l2.1-1.6-2-3.5-2.5 1a7.6 7.6 0 0 0-1.7-1L15 3.3h-4l-.4 2.6a7.6 7.6 0 0 0-1.7 1l-2.5-1-2 3.5L6.6 11a7.5 7.5 0 0 0 0 2l-2.1 1.6 2 3.5 2.5-1c.5.4 1.1.7 1.7 1l.4 2.6h4l.4-2.6c.6-.3 1.2-.6 1.7-1l2.5 1 2-3.5zM12 15.5a3.5 3.5 0 1 1 0-7 3.5 3.5 0 0 1 0 7z"/></svg></button>
+    <button class="nav" data-pane="about" title="About"><svg viewBox="0 0 24 24"><path d="M12 2a10 10 0 1 0 0 20 10 10 0 0 0 0-20zm1 15h-2v-6h2zm0-8h-2V7h2z"/></svg></button>
+  </nav>
+
+  <main class="content">
+    <!-- HOME -->
+    <section id="home" class="pane active">
+      <div class="fieldset">
+        <span class="legend">Enter Instagram Username(s)</span>
+        <span class="at">@</span>
+        <input id="username" autocomplete="off" spellcheck="false" placeholder="username or user1, user2">
+      </div>
+      <div class="radios">
+        <label><input type="radio" name="type" value="followers" checked> FOLLOWERS</label>
+        <label><input type="radio" name="type" value="following"> FOLLOWING</label>
+      </div>
+      <button id="go" class="go">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="#fff"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8zm1 11h-2v4h-2v-4H9l3-4zm-1-4V3.5L18.5 8z"/></svg>
+        <span id="goLabel">EXPORT FOLLOWERS</span>
+      </button>
+      <p id="err" class="err"></p>
+      <p id="sessHome" class="sess"></p>
+      <a id="moreSettings" class="more">More Setting <svg width="15" height="15" viewBox="0 0 24 24" fill="currentColor"><path d="M19.4 13a7.5 7.5 0 0 0 0-2l2.1-1.6-2-3.5-2.5 1a7.6 7.6 0 0 0-1.7-1L15 3.3h-4l-.4 2.6a7.6 7.6 0 0 0-1.7 1l-2.5-1-2 3.5L6.6 11a7.5 7.5 0 0 0 0 2l-2.1 1.6 2 3.5 2.5-1c.5.4 1.1.7 1.7 1l.4 2.6h4l.4-2.6c.6-.3 1.2-.6 1.7-1l2.5 1 2-3.5zM12 15.5a3.5 3.5 0 1 1 0-7 3.5 3.5 0 0 1 0 7z"/></svg></a>
+      <p class="foot">Runs locally · nothing is sent to any server</p>
+    </section>
+
+    <!-- HISTORY -->
+    <section id="history" class="pane">
+      <div class="hhead">
+        <h2>Extract history</h2>
+        <div class="hacts">
+          <button id="compareBtn" class="secbtn" hidden>⇄ Compare</button>
+          <button id="clearAll" class="danger" hidden>🗑 Clear all</button>
+        </div>
+      </div>
+      <p id="hempty" class="muted">No exports yet.</p>
+      <div class="twrap">
+        <table id="htable" hidden>
+          <thead><tr><th>Data</th><th>Time</th><th>Extracted</th><th>Status</th><th>Action</th></tr></thead>
+          <tbody id="hbody"></tbody>
+        </table>
+      </div>
+    </section>
+
+    <!-- HELP -->
+    <section id="help" class="pane">
+      <h2>Help</h2>
+      <h4>How do I export a list?</h4>
+      <p>Log in to instagram.com in this browser, type a username on the Home tab and press Export. The results open in a new tab.</p>
+      <h4>Why is it slow?</h4>
+      <p>Requests are spaced out at random and it rests after every batch, so it looks like normal browsing and avoids Instagram's rate limits. You can tune this in Settings.</p>
+      <h4>I closed the tab or it stopped</h4>
+      <p>Open History and press <b>CONTINUE&gt;&gt;</b>. Progress is saved as it goes.</p>
+      <h4>Do I need to keep instagram.com open?</h4>
+      <p>No. With <b>Load my Instagram session</b> on (Settings, option 6) the login is read from your browser, so you only need to have logged in once.</p>
+      <h4>Private accounts?</h4>
+      <p>Only if it is your own account or you follow it.</p>
+      <h4>Where is my data?</h4>
+      <p>Only in this browser's extension storage. Use the trash icon in History to delete it.</p>
+    </section>
+
+    <!-- SETTINGS -->
+    <section id="settings" class="pane">
+      <div class="setting">
+        <h3>1. Accounts fetched per request <span class="val" id="vPage"></span></h3>
+        <div class="radios">
+          <label><input type="radio" name="pageSize" value="12" checked> 12</label>
+          <label><input type="radio" name="pageSize" value="25"> 25</label>
+          <label><input type="radio" name="pageSize" value="50"> 50</label>
+        </div>
+        <p class="box">A larger value means fewer requests and a faster export, but it looks less like normal browsing. <b>12</b> is what Instagram's own web page uses and is the safest choice.<br>Note: 50 mainly helps with <b>following</b> lists — Instagram limits <b>followers</b> to fewer per request.</p>
+      </div>
+
+      <div class="setting">
+        <h3>2. Random interval between requests (seconds) <span class="val" id="vDelay"></span></h3>
+        <div class="steprow">
+          <div class="step"><button class="stp" data-for="delayMin" data-dir="-1">−</button><input id="delayMin" type="number" min="0" step="1"><button class="stp" data-for="delayMin" data-dir="1">+</button></div>
+          <span>~</span>
+          <div class="step"><button class="stp" data-for="delayMax" data-dir="-1">−</button><input id="delayMax" type="number" min="0" step="1"><button class="stp" data-for="delayMax" data-dir="1">+</button></div>
+        </div>
+      </div>
+
+      <div class="setting">
+        <h3>3. Pause after every <span class="val" id="vBatch"></span> requests and wait for <span class="val" id="vPause"></span> minutes</h3>
+        <div class="panel">
+          <h4>A. How many requests before a pause</h4>
+          <div class="step wide"><button class="stp solid" data-for="batchEvery" data-dir="-1">−</button><input id="batchEvery" type="number" min="1" step="10"><button class="stp solid" data-for="batchEvery" data-dir="1">+</button></div>
+          <h4>B. Wait range (minutes)</h4>
+          <div class="steprow">
+            <div class="step"><button class="stp" data-for="pauseMin" data-dir="-1">−</button><input id="pauseMin" type="number" min="0" step="1"><button class="stp" data-for="pauseMin" data-dir="1">+</button></div>
+            <span>~</span>
+            <div class="step"><button class="stp" data-for="pauseMax" data-dir="-1">−</button><input id="pauseMax" type="number" min="0" step="1"><button class="stp" data-for="pauseMax" data-dir="1">+</button></div>
+          </div>
+        </div>
+      </div>
+
+      <div class="setting">
+        <h3>4. Limit per export to <span class="val" id="vLimit"></span></h3>
+        <label class="switch"><input type="checkbox" id="limitOn"><span class="slider"></span></label>
+        <input type="range" id="limitRange" min="1000" max="100000" step="1000">
+        <div class="ticks"><span>1k</span><span>25k</span><span>50k</span><span>75k</span><span>100k</span></div>
+      </div>
+
+      <div class="setting">
+        <h3>5. Include followers / following / post count, biography, category and website for each account</h3>
+        <label class="switch"><input type="checkbox" id="enrich"><span class="slider"></span></label>
+        <p class="box">Costs <b>one extra request per account</b> (it counts toward the pause setting), so it is much slower and more likely to be rate-limited.</p>
+      </div>
+
+      <div class="setting">
+        <h3>6. Load my Instagram session</h3>
+        <label class="switch"><input type="checkbox" id="useSession"><span class="slider"></span></label>
+        <p class="box">Reads your Instagram login from this browser automatically, so <b>no instagram.com tab has to stay open</b> while scanning. The session is only read locally, only ever sent to instagram.com, and is never saved by this extension. You still need to be logged in to Instagram in this browser.</p>
+        <p id="sessSet" class="sess"></p>
+      </div>
+
+      <div class="setting">
+        <h3>7. Manual Session ID <span class="val hint">(fallback)</span></h3>
+        <p class="box" style="margin-top:0">If you're not logged in to Instagram in this browser, paste your <code>sessionid</code> cookie value here. You can find it from another browser or device where you're logged in.<br>Open DevTools → Application → Cookies → <code>instagram.com</code> → copy the <code>sessionid</code> value.</p>
+        <div class="sessrow" style="margin-top:10px">
+          <div class="fieldset" style="margin-top:0;flex:1">
+            <span class="legend">sessionid</span>
+            <input id="manualSessionId" autocomplete="off" spellcheck="false" placeholder="Paste sessionid cookie value here">
+          </div>
+          <button id="testSession" class="testbtn" type="button">Test</button>
+        </div>
+        <p id="manualSessStatus" class="sess"></p>
+      </div>
+    </section>
+
+    <!-- ABOUT -->
+    <section id="about" class="pane">
+      <h2>About</h2>
+      <p><b>Follower Export</b> v1.4.0 lets you export the followers or following list of any Instagram account to a CSV file — including user ID, username, full name, privacy/verification status, default avatar check, story status, profile URL, and avatar URL.</p>
+      <p class="box">Runs 100% locally in your browser using your own Instagram session. Built-in pacing, pause/resume, and auto-retry help keep exports reliable without sending any data to external servers.</p>
+      <h4>Developer</h4>
+      <p>GitHub: <a class="lnk" href="https://github.com/cobrasanjay1" target="_blank" rel="noreferrer">@cobrasanjay1</a></p>
+    </section>
+  </main>
+</div>
+<script src="shared.js"></script>
+<script src="popup.js"></script>
+</body>
+</html>

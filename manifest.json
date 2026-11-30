@@ -1,0 +1,26 @@
+{
+  "manifest_version": 3,
+  "name": "Follower Export",
+  "version": "1.4.0",
+  "description": "Export the followers / following list of an Instagram account to CSV using your own logged-in session. Runs fully locally.",
+  "permissions": [
+    "storage",
+    "unlimitedStorage",
+    "scripting",
+    "cookies",
+    "declarativeNetRequest",
+    "notifications"
+  ],
+  "host_permissions": [
+    "https://www.instagram.com/*"
+  ],
+  "action": {
+    "default_title": "Follower Export",
+    "default_popup": "popup.html"
+  },
+  "icons": {
+    "16": "icon16.png",
+    "48": "icon48.png",
+    "128": "icon128.png"
+  }
+}
