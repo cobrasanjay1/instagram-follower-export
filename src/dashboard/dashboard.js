@@ -90,6 +90,13 @@ chrome.storage.onChanged.addListener((ch, area) => {
   if (!nv.some((h) => h.id === job.id)) { deleted = true; stopFlag = true; setStatus('This export was deleted from History.', true); }
 });
 
+// let the popup know if this tab has an active export running
+chrome.runtime.onMessage.addListener((msg, _sender, sendResponse) => {
+  if (msg && msg.type === 'getActiveJob' && running && job) {
+    sendResponse({ jobId: job.id });
+  }
+});
+
 /* ---------- Instagram session (read from browser cookies, no instagram.com tab needed) ---------- */
 // Cookie / Referer / Origin are forbidden headers for fetch(), so they are set by an in-memory
 // declarativeNetRequest session rule that only applies to this extension's requests to instagram.com.
@@ -670,6 +677,7 @@ async function run() {
   runStart = job.users.length;
   updateButtons();
   render();
+  await save(true);
   let autoRetry = 0;
 
   outer:                               // auto-retry wrapper

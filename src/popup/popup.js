@@ -8,6 +8,7 @@ const ICON = {
   followers: '<svg viewBox="0 0 24 24"><path d="M15 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8zm-9 0V9H4v3H1v2h3v3h2v-3h3v-2zm9 2c-2.7 0-8 1.3-8 4v2h16v-2c0-2.7-5.3-4-8-4z"/></svg>',
   following: '<svg viewBox="0 0 24 24"><path d="M10 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8zm0 2c-2.7 0-8 1.3-8 4v2h16v-2c0-2.7-5.3-4-8-4zm6.6-3.6-1.4-1.4-3.2 3.2-1.4-1.4L9.2 12 12 14.8z" transform="translate(2 0)"/></svg>',
   check: '<svg viewBox="0 0 24 24"><path d="M12 2a10 10 0 1 0 0 20 10 10 0 0 0 0-20zm-2 15-5-5 1.4-1.4L10 14.2l7.6-7.6L19 8z"/></svg>',
+  ongoing: '<svg class="spin" viewBox="0 0 24 24"><path d="M12 4V1L8 5l4 4V6a6 6 0 1 1-6 6H4a8 8 0 1 0 8-8z"/></svg>',
   download: '<svg viewBox="0 0 24 24"><path d="M19 9h-4V3H9v6H5l7 7zM5 18v2h14v-2z"/></svg>',
   trash: '<svg viewBox="0 0 24 24"><path d="M6 19a2 2 0 0 0 2 2h8a2 2 0 0 0 2-2V7H6zM19 4h-3.5l-1-1h-5l-1 1H5v2h14z"/></svg>'
 };
@@ -50,8 +51,20 @@ $('go').onclick = go;
 $('username').addEventListener('keydown', (e) => { if (e.key === 'Enter') go(); });
 
 /* ---------- history ---------- */
+async function getActiveJobId() {
+  try {
+    const res = await chrome.runtime.sendMessage({ type: 'getActiveJob' });
+    return res && res.jobId ? res.jobId : null;
+  } catch {
+    return null;
+  }
+}
+
 async function renderHistory() {
-  const { history = [] } = await chrome.storage.local.get('history');
+  const [{ history = [] }, activeJobId] = await Promise.all([
+    chrome.storage.local.get('history'),
+    getActiveJobId()
+  ]);
   const body = $('hbody');
   body.replaceChildren();
   $('hempty').hidden = history.length > 0;
@@ -90,6 +103,11 @@ async function renderHistory() {
       const s = document.createElement('span');
       s.className = 'ok';
       s.innerHTML = ICON.check + 'Complete';
+      td(s);
+    } else if (h.id === activeJobId) {
+      const s = document.createElement('span');
+      s.className = 'ongoing';
+      s.innerHTML = ICON.ongoing + 'Ongoing';
       td(s);
     } else {
       const c = document.createElement('a');

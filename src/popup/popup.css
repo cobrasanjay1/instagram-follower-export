@@ -48,6 +48,10 @@ td a,.lnk{color:var(--purple);font-weight:600;text-decoration:none;cursor:pointe
 .uic svg{width:15px;height:15px;fill:#333}
 .ok{color:#1e9e5a}
 .ok svg{width:14px;height:14px;fill:#1e9e5a;vertical-align:-2px;margin-right:2px}
+.ongoing{color:var(--blue);font-weight:600}
+.ongoing svg{width:14px;height:14px;fill:var(--blue);vertical-align:-2px;margin-right:3px}
+.spin{animation:spin 1.2s linear infinite}
+@keyframes spin{to{transform:rotate(360deg)}}
 .icb{border:0;background:transparent;padding:2px;color:var(--purple)}
 .icb svg{width:16px;height:16px;fill:currentColor;vertical-align:middle}
 
