@@ -13,7 +13,7 @@ const ICON = {
 };
 
 function openDash(hash) {
-  chrome.tabs.create({ url: chrome.runtime.getURL('dashboard.html') + hash });
+  chrome.tabs.create({ url: chrome.runtime.getURL('src/dashboard/dashboard.html') + hash });
   window.close();
 }
 

@@ -432,7 +432,7 @@ function notifyUser(title, message) {
     if (chrome.notifications && chrome.notifications.create) {
       chrome.notifications.create({
         type: 'basic',
-        iconUrl: chrome.runtime.getURL('icon128.png'),
+        iconUrl: chrome.runtime.getURL('icons/icon128.png'),
         title,
         message
       });
