@@ -587,6 +587,7 @@ function render() {
 function updateButtons() {
   $('pause').hidden = !running;
   $('resume').hidden = running || !job || job.done;
+  $('stop').hidden = !job || job.done;
 }
 
 /* ---------- optional per-account details ---------- */
@@ -763,8 +764,12 @@ async function run() {
   updateButtons();
 
   if (job.done) {
-    notifyUser('Follower Export Complete', `@${job.username}: ${fmt(job.users.length)} ${job.type} extracted.`);
-    await runNextInQueue(job.type);
+    if (!job.stoppedByUser) {
+      notifyUser('Follower Export Complete', `@${job.username}: ${fmt(job.users.length)} ${job.type} extracted.`);
+      await runNextInQueue(job.type);
+    } else {
+      setStatus(`Scan stopped with ${fmt(job.users.length)} ${job.type} — ready to export.`);
+    }
   } else if (!deleted && !job.stoppedByUser) {
     notifyUser('Follower Export Paused', `@${job.username}: stopped at ${fmt(job.users.length)} ${job.type}.`);
     setStatus(`${fmt(job.users.length)} saved. Press Continue to retry, or the export will auto-resume next time you open it.`, true);
@@ -916,10 +921,28 @@ async function resume() {
   }
 }
 
+async function stopScan() {
+  if (!job || job.done) return;
+  if (autoResumeTimer) { clearTimeout(autoResumeTimer); autoResumeTimer = null; }
+  stopFlag = true;
+  job.done = true;
+  job.stoppedByUser = true;
+  if (running) {
+    setStatus('Stopping…');
+  } else {
+    uiState = 'done';
+    await save(true);
+    render();
+    updateButtons();
+    setStatus(`Scan stopped with ${fmt(job.users.length)} ${job.type} — ready to export.`);
+  }
+}
+
 /* ---------- init ---------- */
 (async function init() {
   $('pause').onclick = () => { stopFlag = true; if (job) job.stoppedByUser = true; setStatus('Pausing…'); };
   $('resume').onclick = resume;
+  $('stop').onclick = stopScan;
   $('export').onclick = () => {
     const filtered = hasActiveFilters();
     downloadCsv(job, filtered ? getFilteredUsers() : job.users, filtered ? '_filtered' : '');

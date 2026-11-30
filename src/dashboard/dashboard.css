@@ -32,6 +32,7 @@ main{width:100%;margin:0;padding:0 24px 60px}
 @keyframes spin{to{transform:rotate(360deg)}}
 .mini{display:inline-flex;align-items:center;gap:6px;background:var(--blue);color:#fff;border:0;border-radius:6px;padding:7px 12px;font-size:12px;font-weight:700}
 .mini:hover{filter:brightness(.92)}
+.mini.danger{background:var(--pink)}
 
 .bar{position:relative;height:16px;background:#e9e9ec;border-radius:999px;overflow:hidden;margin:0 0 4px}
 #fill{height:100%;width:0;background:var(--blue);transition:width .3s}
