@@ -678,10 +678,12 @@ async function run() {
         if (job.nextMaxId) q.set('max_id', job.nextMaxId);
         const data = await igFetchRetry(`/api/v1/friendships/${job.userId}/${job.type}/?${q}`);
 
+        let added = 0;
         for (const u of data.users || []) {
           const key = userKey(u);
           if (!key || seen.has(key)) continue;
           seen.add(key);
+          added++;
           const id = String(u.pk ?? u.id ?? u.pk_id ?? '');
           job.users.push({
             id,
@@ -697,20 +699,29 @@ async function run() {
         }
         if (job.limit && job.users.length >= job.limit) { job.users.length = job.limit; job.done = true; }
 
-        job.nextMaxId = data.next_max_id ? String(data.next_max_id) : null;
-        if (!job.nextMaxId || !(data.users || []).length) {
+        const prevMaxId = job.nextMaxId;
+        const nextMaxId = data.next_max_id ? String(data.next_max_id) : null;
+        if (nextMaxId && nextMaxId === prevMaxId) {
+          job.nextMaxId = null;
+          job.done = true;
+        } else if (!nextMaxId || !(data.users || []).length) {
           const total = job.type === 'followers' ? job.profile.followers : job.profile.following;
           const target = job.limit ? Math.min(job.limit, total || job.limit) : total;
           job._paginationRetries = job._paginationRetries || 0;
-          if (!job.nextMaxId && (data.users || []).length && target && job.users.length < target * 0.95 && job._paginationRetries < 3) {
+          if (!nextMaxId && added > 0 && prevMaxId && target && job.users.length < target * 0.95 && job._paginationRetries < 2) {
             job._paginationRetries++;
-            setStatus(`Instagram stopped pagination at ${fmt(job.users.length)}. Retrying (${job._paginationRetries}/3) after cooldown…`);
-            await countdown(60 * job._paginationRetries, `Waiting before retry ${job._paginationRetries}/3:`);
+            job.nextMaxId = prevMaxId;   // keep cursor so retry does not restart from page 1
+            await save(true);
+            render();
+            setStatus(`Instagram paused pagination at ${fmt(job.users.length)}. Retrying (${job._paginationRetries}/2) after cooldown…`);
+            await countdown(30 * job._paginationRetries, `Waiting before retry ${job._paginationRetries}/2:`);
             if (stopFlag) throw new IGError('Paused', 'paused');
             continue;
           }
+          job.nextMaxId = null;
           job.done = true;
         } else {
+          job.nextMaxId = nextMaxId;
           job._paginationRetries = 0;
         }
         await save(true);             // force-save after every page so progress is never lost
