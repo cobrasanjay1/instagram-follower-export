@@ -245,7 +245,7 @@ async function igFetchRetry(path, opts) {
     try {
       return await igFetch(path, opts);
     } catch (e) {
-      const retryable = e.kind === 'rate' || e.kind === 'network' || (e.kind === 'http' && e.status >= 500);
+      const retryable = e.kind === 'network' || (e.kind === 'http' && e.status >= 500);
       if (!retryable || attempt >= 4) throw e;
       await countdown(Math.min(30 * 2 ** attempt, 300), `${e.message}. Retrying in`);
       if (stopFlag) throw new IGError('Paused', 'paused');
@@ -643,13 +643,15 @@ async function enrichPending() {
 const MAX_AUTO_RETRIES = 5;           // how many times to auto-resume after an error
 const AUTO_RETRY_BASE_SEC = 60;       // first retry waits 1 min, then 2, 3 … capped at 5 min
 
-function userKey(u) {
-  if (!u) return '';
+function userKeys(u) {
+  if (!u) return [];
+  const keys = [];
   const rawId = u.pk ?? u.id ?? u.pk_id;
   const id = rawId != null ? String(rawId).trim() : '';
-  if (id && id !== 'undefined' && id !== 'null') return id;
+  if (id && id !== 'undefined' && id !== 'null') keys.push(`id:${id}`);
   const uname = (u.username || '').trim().toLowerCase();
-  return uname ? `u:${uname}` : '';
+  if (uname) keys.push(`u:${uname}`);
+  return keys;
 }
 
 function syncAndDedupeUsers() {
@@ -657,14 +659,57 @@ function syncAndDedupeUsers() {
   if (!job || !Array.isArray(job.users)) return;
   const deduped = [];
   for (const u of job.users) {
-    const key = userKey(u);
-    if (!key || seen.has(key)) continue;
-    seen.add(key);
+    const keys = userKeys(u);
+    if (!keys.length || keys.some((k) => seen.has(k))) continue;
+    for (const k of keys) seen.add(k);
     deduped.push(u);
   }
   if (deduped.length !== job.users.length) {
     job.users = deduped;
   }
+}
+
+const GQL_HASH = {
+  followers: 'c76146de99bb02f6415203be841dd25a',
+  following: 'd04b0a864b4b54837c0d870b0e77e076'
+};
+const GQL_EDGE = {
+  followers: 'edge_followed_by',
+  following: 'edge_follow'
+};
+
+function pushUser(u) {
+  const keys = userKeys(u);
+  if (!keys.length || keys.some((k) => seen.has(k))) return false;
+  for (const k of keys) seen.add(k);
+  const id = String(u.pk ?? u.id ?? u.pk_id ?? '');
+  job.users.push({
+    id,
+    username: u.username || '',
+    full_name: u.full_name || '',
+    is_private: !!u.is_private,
+    is_verified: !!u.is_verified,
+    has_default_avatar: !u.profile_pic_url || /default|s150x150\/.*\.jpg/i.test(u.profile_pic_url || '') || !!u.has_anonymous_profile_picture,
+    has_latest_reel_media: !!u.latest_reel_media || !!u.has_reel,
+    profile_url: u.username ? `https://www.instagram.com/${u.username}/` : '',
+    profile_pic_url: u.profile_pic_url || ''
+  });
+  return true;
+}
+
+async function fetchGraphqlPage() {
+  const vars = { id: job.userId, include_reel: false, fetch_mutual: false, first: 50 };
+  if (job.gqlCursor) vars.after = job.gqlCursor;
+  const q = new URLSearchParams({
+    query_hash: GQL_HASH[job.type],
+    variables: JSON.stringify(vars)
+  });
+  const data = await igFetchRetry(`/graphql/query/?${q}`);
+  const edge = data && data.data && data.data.user && data.data.user[GQL_EDGE[job.type]];
+  if (!edge || !Array.isArray(edge.edges)) return { users: [], nextCursor: null };
+  const users = edge.edges.map((e) => e && e.node).filter(Boolean);
+  const pi = edge.page_info || {};
+  return { users, nextCursor: pi.has_next_page && pi.end_cursor ? String(pi.end_cursor) : null };
 }
 
 async function run() {
@@ -691,51 +736,92 @@ async function run() {
         if (job.limit && job.users.length >= job.limit) { job.done = true; continue; }
 
         defaultNote();
-        const q = new URLSearchParams({ count: String(job.pageSize) });
+        if (job.gqlMode) {
+          let res;
+          try {
+            res = await fetchGraphqlPage();
+          } catch (e) {
+            const isTrueAuth = e.kind === 'auth' && (e.status === 401 || e.status === 403);
+            if (e.kind === 'rate' || e.kind === 'network' || e.kind === 'paused' || isTrueAuth || (e.kind === 'http' && e.status >= 500)) throw e;
+            // GraphQL query unsupported or returned HTML — finish with what we already collected
+            job.gqlMode = false;
+            job.gqlCursor = null;
+            job.done = true;
+            await save(true);
+            render();
+            break;
+          }
+          for (const u of res.users) pushUser(u);
+          if (job.limit && job.users.length >= job.limit) { job.users.length = job.limit; job.done = true; }
+
+          const prevCursor = job.gqlCursor;
+          if (!job.done && res.nextCursor && res.nextCursor !== prevCursor) {
+            job.gqlCursor = res.nextCursor;
+          } else {
+            job.gqlMode = false;
+            job.gqlCursor = null;
+            job.done = true;
+          }
+          await save(true);
+          render();
+          autoRetry = 0;
+          if (job.done && !job.enrich) { job.reqCount = (job.reqCount || 0) + 1; break; }
+          await afterRequest();
+          continue;
+        }
+
+        const reqCount = job._paginationRetries ? Math.max(job.pageSize, 50) : job.pageSize;
+        const q = new URLSearchParams({ count: String(reqCount), search_surface: 'follow_list_page' });
         if (job.nextMaxId) q.set('max_id', job.nextMaxId);
         const data = await igFetchRetry(`/api/v1/friendships/${job.userId}/${job.type}/?${q}`);
 
-        let added = 0;
-        for (const u of data.users || []) {
-          const key = userKey(u);
-          if (!key || seen.has(key)) continue;
-          seen.add(key);
-          added++;
-          const id = String(u.pk ?? u.id ?? u.pk_id ?? '');
-          job.users.push({
-            id,
-            username: u.username || '',
-            full_name: u.full_name || '',
-            is_private: !!u.is_private,
-            is_verified: !!u.is_verified,
-            has_default_avatar: !u.profile_pic_url || /default|s150x150\/.*\.jpg/i.test(u.profile_pic_url || '') || !!u.has_anonymous_profile_picture,
-            has_latest_reel_media: !!u.latest_reel_media || !!u.has_reel,
-            profile_url: u.username ? `https://www.instagram.com/${u.username}/` : '',
-            profile_pic_url: u.profile_pic_url || ''
-          });
-        }
+        for (const u of data.users || []) pushUser(u);
         if (job.limit && job.users.length >= job.limit) { job.users.length = job.limit; job.done = true; }
 
         const prevMaxId = job.nextMaxId;
         const nextMaxId = data.next_max_id ? String(data.next_max_id) : null;
         if (nextMaxId && nextMaxId === prevMaxId) {
           job.nextMaxId = null;
+          if (!job.done && !job.gqlTried) {
+            const total = job.type === 'followers' ? job.profile.followers : job.profile.following;
+            const target = job.limit ? Math.min(job.limit, total || job.limit) : total;
+            if (target && job.users.length < target) {
+              job.gqlMode = true;
+              job.gqlTried = true;
+              job.gqlCursor = null;
+              setStatus('Switching to GraphQL fallback to gather remaining accounts…');
+              await save(true);
+              continue;
+            }
+          }
           job.done = true;
         } else if (!nextMaxId || !(data.users || []).length) {
           const total = job.type === 'followers' ? job.profile.followers : job.profile.following;
           const target = job.limit ? Math.min(job.limit, total || job.limit) : total;
           job._paginationRetries = job._paginationRetries || 0;
-          if (!nextMaxId && added > 0 && prevMaxId && target && job.users.length < target * 0.95 && job._paginationRetries < 2) {
+          if (!job.done && prevMaxId && target && job.users.length < target && job._paginationRetries < 1) {
             job._paginationRetries++;
             job.nextMaxId = prevMaxId;   // keep cursor so retry does not restart from page 1
             await save(true);
             render();
-            setStatus(`Instagram paused pagination at ${fmt(job.users.length)}. Retrying (${job._paginationRetries}/2) after cooldown…`);
-            await countdown(30 * job._paginationRetries, `Waiting before retry ${job._paginationRetries}/2:`);
+            setStatus(`Instagram paused pagination at ${fmt(job.users.length)}. Retrying after cooldown…`);
+            await countdown(30, 'Waiting before retry:');
             if (stopFlag) throw new IGError('Paused', 'paused');
+            try {
+              const { settings } = await chrome.storage.local.get('settings');
+              await setupSession(settings);
+            } catch { /* keep the previous session */ }
             continue;
           }
           job.nextMaxId = null;
+          if (!job.done && target && job.users.length < target && !job.gqlTried) {
+            job.gqlMode = true;
+            job.gqlTried = true;
+            job.gqlCursor = null;
+            setStatus('Switching to GraphQL fallback to gather remaining accounts…');
+            await save(true);
+            continue;
+          }
           job.done = true;
         } else {
           job.nextMaxId = nextMaxId;
@@ -754,10 +840,11 @@ async function run() {
     } catch (e) {
       if (e.kind === 'paused' || stopFlag) break outer;   // user pressed Pause
 
-      const retryable = e.kind === 'rate' || e.kind === 'network' || (e.kind === 'http' && e.status >= 500);
+      const isRate = e.kind === 'rate';
+      const retryable = isRate || e.kind === 'network' || (e.kind === 'http' && e.status >= 500);
       autoRetry++;
 
-      if (!retryable || autoRetry > MAX_AUTO_RETRIES) {
+      if (!retryable || (!isRate && autoRetry > MAX_AUTO_RETRIES)) {
         // non-retryable or exhausted retries — stop but keep the job resumable
         failed = true;
         setStatus(`Stopped: ${e.message} (${fmt(job.users.length)} saved — press Continue to retry)`, true);
@@ -766,9 +853,12 @@ async function run() {
 
       // --- auto-retry with cooldown ---
       await save(true);
-      const waitSec = Math.min(AUTO_RETRY_BASE_SEC * autoRetry, 300);
-      setStatus(`Error: ${e.message}. Auto-resuming (${autoRetry}/${MAX_AUTO_RETRIES})…`, true);
-      await countdown(waitSec, `Auto-resume ${autoRetry}/${MAX_AUTO_RETRIES} in`);
+      const waitSec = isRate
+        ? Math.min(120 * autoRetry, 600)
+        : Math.min(AUTO_RETRY_BASE_SEC * autoRetry, 300);
+      const label = isRate ? `#${autoRetry}` : `${autoRetry}/${MAX_AUTO_RETRIES}`;
+      setStatus(`${e.message}. Pausing before retry (${label})…`, true);
+      await countdown(waitSec, isRate ? `Rate-limit cooldown (${label}) in` : `Auto-resume ${label} in`);
       if (stopFlag) break outer;       // user paused during cooldown
 
       // refresh session before retrying
