@@ -10,8 +10,10 @@ const HEADERS = {
 const $ = (id) => document.getElementById(id);
 
 let job = null;          // current job (persisted under job:<id>, listed in "history")
-let seen = new Set();    // ids already collected
+let seen = new Set();    // keys already collected
 let running = false;
+let resuming = false;
+let autoResumeTimer = null;
 let stopFlag = false;
 let uiState = 'idle';    // idle | lookup | running | paused | done
 let runStart = 0;        // users.length when the current run began
@@ -624,8 +626,33 @@ async function enrichPending() {
 const MAX_AUTO_RETRIES = 5;           // how many times to auto-resume after an error
 const AUTO_RETRY_BASE_SEC = 60;       // first retry waits 1 min, then 2, 3 … capped at 5 min
 
+function userKey(u) {
+  if (!u) return '';
+  const rawId = u.pk ?? u.id ?? u.pk_id;
+  const id = rawId != null ? String(rawId).trim() : '';
+  if (id && id !== 'undefined' && id !== 'null') return id;
+  const uname = (u.username || '').trim().toLowerCase();
+  return uname ? `u:${uname}` : '';
+}
+
+function syncAndDedupeUsers() {
+  seen = new Set();
+  if (!job || !Array.isArray(job.users)) return;
+  const deduped = [];
+  for (const u of job.users) {
+    const key = userKey(u);
+    if (!key || seen.has(key)) continue;
+    seen.add(key);
+    deduped.push(u);
+  }
+  if (deduped.length !== job.users.length) {
+    job.users = deduped;
+  }
+}
+
 async function run() {
   if (running || !job) return;
+  syncAndDedupeUsers();
   running = true;
   stopFlag = false;
   job.stoppedByUser = false;          // track whether the user explicitly paused
@@ -651,9 +678,10 @@ async function run() {
         const data = await igFetchRetry(`/api/v1/friendships/${job.userId}/${job.type}/?${q}`);
 
         for (const u of data.users || []) {
-          const id = String(u.pk || u.id);
-          if (seen.has(id)) continue;
-          seen.add(id);
+          const key = userKey(u);
+          if (!key || seen.has(key)) continue;
+          seen.add(key);
+          const id = String(u.pk ?? u.id ?? u.pk_id ?? '');
           job.users.push({
             id,
             username: u.username || '',
@@ -875,11 +903,17 @@ async function start(username, type) {
 }
 
 async function resume() {
-  if (!job) return;
-  const { settings } = await chrome.storage.local.get('settings');
-  Object.assign(job, settingsToJob(settings));   // pick up any settings changed since
-  try { await setupSession(settings); } catch (e) { setStatus(e.message, true); return; }
-  await run();
+  if (running || resuming || !job || job.done) return;
+  if (autoResumeTimer) { clearTimeout(autoResumeTimer); autoResumeTimer = null; }
+  resuming = true;
+  try {
+    const { settings } = await chrome.storage.local.get('settings');
+    Object.assign(job, settingsToJob(settings));   // pick up any settings changed since
+    try { await setupSession(settings); } catch (e) { setStatus(e.message, true); return; }
+    await run();
+  } finally {
+    resuming = false;
+  }
 }
 
 /* ---------- init ---------- */
@@ -940,7 +974,7 @@ async function resume() {
     const r = await chrome.storage.local.get(key);
     if (!r[key]) { setStatus('This export was not found (it may have been deleted). Start a new one from the extension popup.', true); return; }
     job = { enrichIdx: 0, ...r[key] };
-    seen = new Set(job.users.map((u) => u.id));
+    syncAndDedupeUsers();
     persisted = true;
     uiState = job.done ? 'done' : 'paused';
     showProfile(job.profile);
@@ -954,7 +988,7 @@ async function resume() {
       // Auto-resume: job was interrupted by an error or browser close, not by the user
       window.history.replaceState(null, '', `#/?id=${job.id}`);
       setStatus(`Resuming interrupted export (${fmt(job.users.length)} already saved)…`);
-      setTimeout(() => resume(), 1500);   // small delay so the user sees what's happening
+      autoResumeTimer = setTimeout(() => { autoResumeTimer = null; resume(); }, 1500);   // small delay so the user sees what's happening
     }
   } else if (p.get('username')) {
     start(p.get('username'), p.get('type'));
