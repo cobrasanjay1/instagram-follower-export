@@ -48,6 +48,15 @@ function defaultNote() {
   if (!job) return;
   const el = $('note');
   el.classList.remove('err');
+  if (job.done && !job.stoppedByUser) {
+    const total = job.type === 'followers' ? job.profile.followers : job.profile.following;
+    const target = job.limit ? Math.min(job.limit, total || job.limit) : total;
+    const n = job.users.length;
+    el.textContent = (target && n < target)
+      ? `Instagram returned ${fmt(n)} of ${fmt(target)} ${job.type} (the remaining ${fmt(target - n)} are deactivated, suspended, or filtered by Instagram).`
+      : '';
+    return;
+  }
   el.innerHTML = `Fetching <b>${job.pageSize}</b> ${job.type} per request. A larger value is faster but looks less like normal browsing — change it in the extension popup → Settings.` +
     (job.profile.isPrivate ? ' This account is private: the list only loads if it is yours or you follow it.' : '');
 }
@@ -559,7 +568,7 @@ function render() {
   const total = job.type === 'followers' ? job.profile.followers : job.profile.following;
   const target = job.limit ? Math.min(job.limit, total || job.limit) : total;
   const n = job.users.length;
-  const pct = target ? Math.min(100, (n / target) * 100) : (job.done ? 100 : 0);
+  const pct = job.done ? 100 : (target ? Math.min(100, (n / target) * 100) : 0);
   $('fill').style.width = pct + '%';
   const eta = formatEta(target, n);
   $('pct').textContent = (pct < 10 && pct > 0 ? pct.toFixed(1) : Math.round(pct)) + '%' +
@@ -731,7 +740,7 @@ async function run() {
         if (job.done && !job.enrich) { job.reqCount = (job.reqCount || 0) + 1; break; }
         await afterRequest();
       }
-      if (job.done) setStatus('');
+      if (job.done) defaultNote();
       break outer;                     // normal exit — done or user paused
 
     } catch (e) {
