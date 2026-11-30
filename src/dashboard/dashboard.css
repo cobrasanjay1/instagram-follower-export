@@ -65,3 +65,11 @@ td.wrap{white-space:normal;max-width:260px}
 .ctab{border:1px solid var(--line);background:#f8f9fb;border-radius:6px;padding:8px 14px;font-weight:600;font-size:13.5px;display:inline-flex;align-items:center;gap:6px}
 .ctab.active{background:var(--purple);color:#fff;border-color:var(--purple)}
 .cbadge{background:#0002;border-radius:999px;padding:1px 7px;font-size:12px}
+
+.table-foot{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;margin-top:14px}
+.table-foot .note{margin:0;text-align:left}
+.pager{display:flex;align-items:center;gap:6px;margin-left:auto}
+.pgbtn{min-width:34px;height:34px;padding:0 10px;border:0;border-radius:6px;background:#f2f3f5;color:var(--text);font-size:13px;font-weight:600;display:inline-flex;align-items:center;justify-content:center}
+.pgbtn:hover:not(:disabled):not(.active){background:#e6e8ec}
+.pgbtn.active{background:var(--purple);color:#fff}
+.pgdots{color:var(--muted);padding:0 4px;font-size:13px;user-select:none}

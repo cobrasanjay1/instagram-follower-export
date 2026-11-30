@@ -440,9 +440,10 @@ function notifyUser(title, message) {
   } catch { /* ignore */ }
 }
 
-function renderUserRows(tbody, list, withDetails, startIndex = 0) {
+function renderUserRows(tbody, list, withDetails, startIndex = 0, endIndex = list.length) {
   tbody.replaceChildren();
-  for (let i = startIndex; i < list.length; i++) {
+  const end = Math.min(endIndex, list.length);
+  for (let i = startIndex; i < end; i++) {
     const u = list[i];
     const tr = document.createElement('tr');
     const add = (content, cls) => {
@@ -474,10 +475,55 @@ function renderUserRows(tbody, list, withDetails, startIndex = 0) {
   }
 }
 
+const PAGE_SIZE = 100;
+let currentPage = 1;
+
+function getPageItems(totalPages, page) {
+  if (totalPages <= 7) return Array.from({ length: totalPages }, (_, i) => i + 1);
+  const pages = new Set([1, totalPages, page - 1, page, page + 1]);
+  const sorted = [...pages].filter((p) => p >= 1 && p <= totalPages).sort((a, b) => a - b);
+  const out = [];
+  for (let i = 0; i < sorted.length; i++) {
+    if (i > 0 && sorted[i] - sorted[i - 1] > 1) out.push('...');
+    out.push(sorted[i]);
+  }
+  return out;
+}
+
+function renderPagination(container, totalItems, page, onPageChange) {
+  container.replaceChildren();
+  if (!totalItems) return;
+  const totalPages = Math.max(1, Math.ceil(totalItems / PAGE_SIZE));
+  const addBtn = (label, targetPage, { active = false, disabled = false, title = '' } = {}) => {
+    const btn = document.createElement('button');
+    btn.type = 'button';
+    btn.className = 'pgbtn' + (active ? ' active' : '');
+    btn.textContent = label;
+    btn.disabled = disabled;
+    if (title) btn.title = title;
+    if (!disabled && !active) btn.onclick = () => onPageChange(targetPage);
+    container.appendChild(btn);
+  };
+
+  for (const item of getPageItems(totalPages, page)) {
+    if (item === '...') {
+      const span = document.createElement('span');
+      span.className = 'pgdots';
+      span.textContent = '…';
+      container.appendChild(span);
+    } else {
+      addBtn(String(item), item, { active: item === page, title: `Page ${item}` });
+    }
+  }
+  addBtn('<', page - 1, { disabled: page <= 1, title: 'Previous page' });
+  addBtn('>', page + 1, { disabled: page >= totalPages, title: 'Next page' });
+}
+
 function renderTable() {
   const total = job.users.length;
   $('filters').hidden = total === 0;
   $('tableWrap').hidden = total === 0;
+  $('tableFoot').hidden = total === 0;
   if (!total) return;
 
   const list = getFilteredUsers();
@@ -492,9 +538,18 @@ function renderTable() {
   cols.forEach((c) => { const th = document.createElement('th'); th.textContent = c; tr0.appendChild(th); });
   $('thead').replaceChildren(tr0);
 
-  const start = Math.max(0, n - 100);
-  renderUserRows($('rows'), list, withDetails, start);
-  $('tableNote').textContent = n === 0 ? 'No rows match the current filter.' : (n > 100 ? `Showing the latest 100 of ${fmt(n)} rows. Export contains all of them.` : '');
+  const totalPages = Math.max(1, Math.ceil(n / PAGE_SIZE));
+  currentPage = Math.max(1, Math.min(currentPage, totalPages));
+  const start = (currentPage - 1) * PAGE_SIZE;
+  const end = Math.min(start + PAGE_SIZE, n);
+
+  renderUserRows($('rows'), list, withDetails, start, end);
+  $('tableNote').textContent = n === 0 ? 'No rows match the current filter.' : `Showing ${fmt(start + 1)}–${fmt(end)} of ${fmt(n)} rows.`;
+  renderPagination($('pager'), n, currentPage, (p) => {
+    currentPage = p;
+    renderTable();
+    $('tableWrap').scrollIntoView({ behavior: 'smooth', block: 'start' });
+  });
 }
 
 function render() {
@@ -713,7 +768,7 @@ async function runNextInQueue(type) {
 }
 
 /* ---------- compare snapshots ---------- */
-let cmpState = { onlyA: [], onlyB: [], both: [], tab: 'onlyA', labelA: '', labelB: '' };
+let cmpState = { onlyA: [], onlyB: [], both: [], tab: 'onlyA', page: 1, labelA: '', labelB: '' };
 
 function diffUsers(usersA, usersB) {
   const mapA = new Map(usersA.map((u) => [u.id, u]));
@@ -728,8 +783,17 @@ function renderCompareTable() {
   const list = cmpState[cmpState.tab] || [];
   $('cmpExportCsv').disabled = list.length === 0;
   $('cmpExportJson').disabled = list.length === 0;
-  renderUserRows($('cmpRows'), list, false, 0);
-  $('cmpNote').textContent = list.length === 0 ? 'No accounts in this category.' : `${fmt(list.length)} accounts`;
+  const n = list.length;
+  const totalPages = Math.max(1, Math.ceil(n / PAGE_SIZE));
+  cmpState.page = Math.max(1, Math.min(cmpState.page || 1, totalPages));
+  const start = (cmpState.page - 1) * PAGE_SIZE;
+  const end = Math.min(start + PAGE_SIZE, n);
+  renderUserRows($('cmpRows'), list, false, start, end);
+  $('cmpNote').textContent = n === 0 ? 'No accounts in this category.' : `Showing ${fmt(start + 1)}–${fmt(end)} of ${fmt(n)} accounts`;
+  renderPagination($('cmpPager'), n, cmpState.page, (p) => {
+    cmpState.page = p;
+    renderCompareTable();
+  });
 }
 
 async function updateCompare() {
@@ -744,6 +808,7 @@ async function updateCompare() {
   cmpState.onlyA = d.onlyA;
   cmpState.onlyB = d.onlyB;
   cmpState.both = d.both;
+  cmpState.page = 1;
   cmpState.labelA = `${jobA.username}_${jobA.type}`;
   cmpState.labelB = `${jobB.username}_${jobB.type}`;
   $('cntOnlyA').textContent = fmt(d.onlyA.length);
@@ -831,7 +896,7 @@ async function resume() {
   };
 
   for (const id of ['fSearch', 'fVerified', 'fPublic', 'fStory', 'fNoDefault']) {
-    $(id).addEventListener('input', () => render());
+    $(id).addEventListener('input', () => { currentPage = 1; render(); });
   }
 
   $('openCompare').onclick = openCompare;
@@ -843,6 +908,7 @@ async function resume() {
       document.querySelectorAll('.ctab').forEach((x) => x.classList.remove('active'));
       b.classList.add('active');
       cmpState.tab = b.dataset.tab;
+      cmpState.page = 1;
       renderCompareTable();
     };
   });
